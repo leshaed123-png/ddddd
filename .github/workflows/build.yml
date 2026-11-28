@@ -1,0 +1,51 @@
+name: PB City
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Unpack PB City
+        shell: bash
+        run: |
+          set -euo pipefail
+          if cmp -s pbcity.zip <(printf '\r\n'); then
+            echo 'Recovering the original ZIP from the commit before the rename.'
+            git show '442a27e51ee7934638a3d6cd27f89b80efc5a2d0:pbcity (2).zip' > pbcity.zip
+            echo '519daa06319a7fc4b0f172379ad428e881c320f956eb6f3bcc61aba8074115ae  pbcity.zip' | sha256sum -c -
+          fi
+          unzip -tq pbcity.zip
+          unzip -qo pbcity.zip
+          test -f pbcity/build.gradle
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.1.1'
+
+      - name: Build mod
+        working-directory: pbcity
+        run: gradle build --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pbcity-jar
+          path: pbcity/build/libs/pbcity-*.jar
+          if-no-files-found: error
